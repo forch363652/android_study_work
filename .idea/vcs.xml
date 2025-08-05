@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="VcsDirectoryMappings">
+    <mapping directory="$PROJECT_DIR$/asproj/app" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/asproj/common" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/hi-library/hilibrary" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/hi-ui/hiui" vcs="Git" />
+  </component>
+</project>
