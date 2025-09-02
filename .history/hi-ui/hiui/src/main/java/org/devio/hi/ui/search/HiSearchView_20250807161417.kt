@@ -1,0 +1,278 @@
+package org.devio.hi.ui.search
+
+import android.content.Context
+import android.graphics.Color
+import android.os.Build
+import android.text.Editable
+import android.text.InputFilter
+import android.text.TextUtils
+import android.util.AttributeSet
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.Gravity.CENTER
+import android.view.Gravity.LEFT
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.RelativeLayout
+import android.widget.TextView
+import androidx.annotation.RequiresApi
+import androidx.core.view.setPadding
+import org.devio.hi.ui.iconfont.IconFontTextView
+import org.devio.hi.ui.R;
+import org.w3c.dom.Text
+
+/**
+ * @description: $
+ * @author: $
+ * @date: $ $
+ */
+@RequiresApi(Build.VERSION_CODES.M)
+class HiSearchView @JvmOverloads constructor(
+    context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
+) : RelativeLayout(context, attrs, defStyleAttr) {
+    private var editText: EditText? = null
+
+    //搜索小图标和默认提示语 以及container
+    private var searchIcon: IconFontTextView? = null
+    private var hintTv: TextView? = null
+    private var searchIconHintContainer: LinearLayout? = null
+
+    //keyword
+    private var keyWordContainer: LinearLayout? = null
+    private var keywordTv: TextView? = null
+    private var kwClearIcon: IconFontTextView? = null
+
+    //右侧的清除小图标
+    private var clearIcon: IconFontTextView? = null
+
+    @RequiresApi(Build.VERSION_CODES.M)
+    val viewAttrs: AttrsParse.Attrs = AttrsParse.parseSearchViewAttrs(context, attrs, defStyleAttr)
+
+
+    init {
+        //初始化editText
+        initEditText()
+
+        //初始化右键一键清除的小按钮
+        initClearIcon()
+
+        //初始化默认的提示语和searchIcon
+        initSearchIconHintContainer()
+
+        background = viewAttrs.searchBackground
+        //监听输入时间
+        editText?.addTextChangedListener(object : SimpleTextWatcher() {
+            override fun afterTextChanged(s: Editable?) {
+                //认为有内容输入
+                val hasContent = (s?.length ?: 0) > 0
+                clearIcon?.visibility = if (hasContent) VISIBLE else GONE
+                searchIconHintContainer?.visibility = if (hasContent) GONE else VISIBLE
+            }
+        })
+        //set keyword
+    }
+
+    fun setKeyWord(keyWord: String?,listener: OnClickListener) {
+        editText?.text = null
+        keywordTv?.text = keyWord
+        //当用户点击联想词面板的时候，回调用该方法，把关键词设置到搜索框上面
+        ensureKeyWordContainer()
+        kwClearIcon?.setOnClickListener{
+            //点击了keyword-clearIcon，此时应该恢复默认 提示语view显示
+            listener.onClick(it)
+            toggleSearchViewsVisibility(false)
+        }
+    }
+
+    fun setClearIconClickListener(listener: OnClickListener) {
+        clearIcon?.setOnClickListener{
+            editText?.text = null
+            clearIcon?.visibility = View.GONE
+            searchIcon?.visibility = View.VISIBLE
+            hintTv?.visibility = View.VISIBLE
+            searchIconHintContainer?.visibility = View.VISIBLE
+
+        }
+    }
+
+
+    //可能是动态的，不能在xml中被写死
+    fun setHintText(hintText:String){
+        hintTv?.text = hintText
+
+    }
+
+
+
+    private fun toggleSearchViewsVisibility(showord: Boolean) {
+        editText?.visibility  = if (showord) View.GONE else View.VISIBLE
+        clearIcon?.visibility =GONE
+        searchIconHintContainer?.visibility = if (showord) View.GONE else View.VISIBLE
+        searchIcon?.visibility = if (showord) View.GONE else View.VISIBLE
+        hintTv?.visibility = if (showord) View.GONE else View.VISIBLE
+        keyWordContainer?.visibility = if (showord) View.VISIBLE else View.GONE
+
+    }
+
+    private fun ensureKeyWordContainer() {
+        if (keyWordContainer == null) return
+
+        if (viewAttrs.keywordClearIcon?.isNotEmpty() == true) {
+            kwClearIcon = IconFontTextView(context, null)
+            kwClearIcon?.setTextSize(TypedValue.COMPLEX_UNIT_PX, viewAttrs.keywordSize)
+            kwClearIcon?.setTextColor(viewAttrs.keywordColor)
+            kwClearIcon?.id = R.id.id_search_clear_icon
+            kwClearIcon?.setPadding(
+                viewAttrs.iconPadding,
+                viewAttrs.iconPadding / 2,
+                viewAttrs.iconPadding,
+                viewAttrs.iconPadding / 2
+            )
+
+        }
+
+
+        keywordTv = TextView(context)
+        keywordTv?.setTextSize(TypedValue.COMPLEX_UNIT_PX, viewAttrs.keywordSize)
+        keywordTv?.setTextColor(viewAttrs.keywordColor)
+        keywordTv?.includeFontPadding = false
+        keywordTv?.isSingleLine = true
+        keywordTv?.ellipsize = TextUtils.TruncateAt.END //尾部截断
+        keywordTv?.filters = arrayOf(InputFilter.LengthFilter(viewAttrs.keywordMaxLen))
+        keywordTv?.id = R.id.id_search_keyword_text_view
+        keywordTv?.setPadding(
+            viewAttrs.iconPadding,
+            viewAttrs.iconPadding,
+            0,
+            viewAttrs.iconPadding / 2
+        )
+        keyWordContainer = LinearLayout(context)
+        keyWordContainer?.apply {
+            this.orientation = LinearLayout.HORIZONTAL
+            this.gravity = Gravity.CENTER
+            this.background = viewAttrs.keywordBackground
+            this.addView(
+                keywordTv,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+        kwClearIcon?.let {
+            keyWordContainer?.addView(
+                kwClearIcon,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+        val kwParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+        kwParams.apply {
+            this.addRule(CENTER_VERTICAL)  //垂直居中显示
+            this.addRule(ALIGN_PARENT_LEFT) //靠左显示
+            this.leftMargin = viewAttrs.iconPadding //不至于和左边的输入框太近了
+            this.rightMargin = viewAttrs.iconPadding    //不至于和右边的输入框挨着太近了
+            addView(keyWordContainer,this)
+        }
+
+
+    }
+
+    private fun initSearchIconHintContainer() {
+
+        //分为三部分
+        //hint view --start
+        hintTv = TextView(context)
+        hintTv?.setTextColor(viewAttrs.hintTextColor)
+        hintTv?.setTextSize(TypedValue.COMPLEX_UNIT_PX, viewAttrs.hintTextSize)
+        hintTv?.isSingleLine = true
+        hintTv?.text = viewAttrs.hintText
+        hintTv?.id = R.id.id_search_hint_view
+        //hint view --end
+
+        //search icon --start
+        searchIcon = IconFontTextView(context, null)
+        searchIcon?.setTextSize(TypedValue.COMPLEX_UNIT_PX, viewAttrs.searchIconSize)
+        searchIcon?.setTextColor(viewAttrs.hintTextColor)
+        searchIcon?.text = viewAttrs.searchIcon
+        searchIcon?.id = R.id.id_search_icon
+        searchIcon?.setPadding(0, 0, viewAttrs.iconPadding / 2, 0)
+
+
+        ////search icon --end
+
+        //icon hint container --start
+        searchIconHintContainer = LinearLayout(context)
+        searchIconHintContainer?.orientation = LinearLayout.HORIZONTAL
+        searchIconHintContainer?.gravity = Gravity.CENTER
+        searchIconHintContainer?.addView(searchIcon)
+        searchIconHintContainer?.addView(hintTv)
+
+        val params = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+        params.addRule(CENTER_VERTICAL)
+        when (viewAttrs.gravity) {
+            CENTER -> {
+                params.addRule(CENTER_IN_PARENT)
+            }
+
+            LEFT -> {
+                params.addRule(ALIGN_PARENT_LEFT)
+            }
+
+            else -> {
+                // 对于不支持的gravity值，默认使用CENTER
+                params.addRule(CENTER_IN_PARENT)
+            }
+        }
+        addView(searchIconHintContainer, params)
+
+
+        //icon hint container --start
+
+    }
+
+    private fun initClearIcon() {
+        if (viewAttrs.clearIcon?.isNotEmpty() == false) return
+        clearIcon = IconFontTextView(context, null)
+        clearIcon?.setTextSize(TypedValue.COMPLEX_UNIT_PX, viewAttrs.clearIconSize)
+        clearIcon?.text = viewAttrs.clearIcon
+        clearIcon?.setTextColor(viewAttrs.searchTextColor)
+        clearIcon?.setPadding(viewAttrs.iconPadding)
+        val params = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT)
+        params.addRule(CENTER_VERTICAL)
+        params.addRule(ALIGN_PARENT_RIGHT)
+        clearIcon?.layoutParams = params
+        //默认隐藏，只有当输入了文字才会显示
+        clearIcon?.visibility = GONE
+        clearIcon?.id = R.id.id_search_clear_icon
+        clearIcon?.let {
+            addView(it, params)
+        }
+
+    }
+
+
+    //初始化editText
+    @RequiresApi(Build.VERSION_CODES.M)
+    private fun initEditText() {
+        editText = EditText(context)
+        editText?.setTextColor(viewAttrs.searchTextColor)
+        editText?.setBackgroundColor(Color.TRANSPARENT)
+        editText?.setTextSize(TypedValue.COMPLEX_UNIT_PX, viewAttrs.searchTextSize)
+        //防止文字 输入你过于贴近输入的两边
+        editText?.setPadding(viewAttrs.iconPadding, 0, viewAttrs.iconPadding, 0)
+        editText?.id = R.id.id_search_edit_view
+        val params = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        params.addRule(CENTER_VERTICAL)
+        editText?.let {
+            addView(it, params)
+        }
+
+    }
+
+}
